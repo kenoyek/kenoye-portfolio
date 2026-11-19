@@ -27,7 +27,7 @@ export const experience = [
   {
     title: "Python Curriculum Lead and Instructor",
     organization: "LearnEasy Academy and partner programs",
-    period: "2021 to Present",
+    period: "2021 to 2026",
     type: "Instruction",
     summary:
       "Curriculum design and coding instruction for young learners and beginner programmers across structured K-12 programs. Built teaching tools and learning workflows alongside instruction.",
