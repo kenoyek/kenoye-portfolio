@@ -8,6 +8,12 @@ export type Database = {
   };
   public: {
     Tables: {
+      blog_admins: {
+        Row: { user_id: string };
+        Insert: { user_id: string };
+        Update: { user_id?: string };
+        Relationships: [];
+      };
       blog_comments: {
         Row: {
           author_name: string;

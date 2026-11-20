@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Edit, Trash2, LogOut, Eye } from "lucide-react";
+import { Plus, Edit, Trash2, LogOut, Eye, MessageCircle } from "lucide-react";
 import { format } from "date-fns";
 
 interface BlogPost {
@@ -123,11 +123,22 @@ const AdminBlog = () => {
                 </div>
                 <div className="ml-4 flex items-center gap-1">
                   {post.status === "published" && (
-                    <Button variant="ghost" size="icon" asChild>
-                      <Link to={`/blog/${post.slug}`} target="_blank">
-                        <Eye size={16} />
-                      </Link>
-                    </Button>
+                    <>
+                      <Button variant="ghost" size="icon" asChild>
+                        <Link to={`/blog/${post.slug}`} target="_blank" aria-label="View post">
+                          <Eye size={16} />
+                        </Link>
+                      </Button>
+                      <Button variant="ghost" size="icon" asChild>
+                        <Link
+                          to={`/blog/${post.slug}#comments`}
+                          aria-label={`Moderate comments on ${post.title}`}
+                          title="Moderate comments"
+                        >
+                          <MessageCircle size={16} />
+                        </Link>
+                      </Button>
+                    </>
                   )}
                   <Button variant="ghost" size="icon" asChild>
                     <Link to={`/admin/blog/edit/${post.id}`}>
