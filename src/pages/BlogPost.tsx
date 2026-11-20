@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { getPublishedPost } from "@/lib/blog";
+import { recordBlogView } from "@/lib/blog-views";
+import BlogViewCount from "@/components/BlogViewCount";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import BlogComments from "@/components/BlogComments";
@@ -18,6 +20,7 @@ const SITE_URL = siteConfig.canonicalOrigin;
 const BlogPost = () => {
   const { slug } = useParams();
   const [post, setPost] = useState<Post | null>(null);
+  const [viewCount, setViewCount] = useState<{ postId: string; count: number | null }>();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -54,6 +57,21 @@ const BlogPost = () => {
       robots: "noindex, nofollow",
     });
   }, [loading, post, slug, loadError]);
+
+  useEffect(() => {
+    if (!post || post.slug !== slug) return;
+    let cancelled = false;
+    recordBlogView(post.id)
+      .then((count) => {
+        if (!cancelled) setViewCount({ postId: post.id, count });
+      })
+      .catch(() => {
+        // A failed count must not interrupt reading the article.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [post, slug]);
 
   // Dynamic meta tags & JSON-LD
   useEffect(() => {
@@ -165,6 +183,7 @@ const BlogPost = () => {
               <User size={14} />
               {post.author_name}
             </span>
+            <BlogViewCount count={viewCount?.postId === post.id ? viewCount.count : undefined} />
           </div>
 
           <h1 className="mb-8 font-heading text-2xl font-bold leading-tight text-foreground sm:text-3xl md:text-4xl">

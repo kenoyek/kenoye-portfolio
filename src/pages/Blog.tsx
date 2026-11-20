@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getPublishedPosts } from "@/lib/blog";
+import { getBlogViewCounts } from "@/lib/blog-views";
+import BlogViewCount from "@/components/BlogViewCount";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { format } from "date-fns";
@@ -22,6 +24,7 @@ interface BlogPost {
 
 const Blog = () => {
   const [posts, setPosts] = useState<BlogPost[]>([]);
+  const [viewCounts, setViewCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -60,6 +63,21 @@ const Blog = () => {
       cancelled = true;
     };
   }, [attempt]);
+
+  useEffect(() => {
+    if (!posts.length) return;
+    let cancelled = false;
+    getBlogViewCounts(posts.map(({ id }) => id))
+      .then((counts) => {
+        if (!cancelled) setViewCounts(counts);
+      })
+      .catch(() => {
+        // Articles remain available if the view count request fails.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [posts]);
 
   return (
     <main className="min-h-screen bg-background">
@@ -136,6 +154,7 @@ const Blog = () => {
                       </time>
                       <span>·</span>
                       <span>{post.author_name}</span>
+                      <BlogViewCount count={viewCounts[post.id]} />
                     </div>
                     <h2 className="mb-2 font-heading text-xl font-bold leading-tight text-foreground transition-colors group-hover:text-accent sm:text-2xl">
                       {post.title}

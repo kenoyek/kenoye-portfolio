@@ -116,7 +116,14 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      get_blog_view_counts: {
+        Args: { post_ids: string[] };
+        Returns: { post_id: string; view_count: number }[];
+      };
+      record_blog_view: {
+        Args: { article_id: string; browser_id: string | null };
+        Returns: number | null;
+      };
     };
     Enums: {
       blog_post_status: "draft" | "scheduled" | "published";

@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { load } = vi.hoisted(() => ({ load: vi.fn() }));
+const { load, recordView } = vi.hoisted(() => ({ load: vi.fn(), recordView: vi.fn() }));
+vi.mock("@/lib/blog-views", () => ({ recordBlogView: recordView }));
 vi.mock("@/lib/blog", () => ({ getPublishedPost: load }));
 vi.mock("@/components/Navbar", () => ({ default: () => null }));
 vi.mock("@/components/Footer", () => ({ default: () => null }));
@@ -33,9 +34,20 @@ const renderPost = () =>
 afterEach(() => {
   cleanup();
   load.mockReset();
+  recordView.mockReset();
+  recordView.mockResolvedValue(null);
 });
 
+recordView.mockResolvedValue(null);
+
 describe("public article loading", () => {
+  it("records a viewer and displays the resulting count after loading a post", async () => {
+    load.mockResolvedValue(article);
+    recordView.mockResolvedValue(1);
+    renderPost();
+    expect(await screen.findByText("1 viewer")).toBeInTheDocument();
+    expect(recordView).toHaveBeenCalledWith(article.id);
+  });
   it("shows a recoverable error instead of claiming a failed request is a missing article", async () => {
     load.mockRejectedValue(new Error("Backend unavailable"));
     renderPost();
@@ -48,6 +60,7 @@ describe("public article loading", () => {
     load.mockResolvedValue(null);
     renderPost();
     expect(await screen.findByRole("heading", { name: "Post not found" })).toBeInTheDocument();
+    expect(recordView).not.toHaveBeenCalled();
   });
   it("loads the real article when a failed request is retried", async () => {
     load.mockRejectedValueOnce(new Error("Temporary failure")).mockResolvedValueOnce(article);

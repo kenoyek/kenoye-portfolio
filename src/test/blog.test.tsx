@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { load } = vi.hoisted(() => ({ load: vi.fn() }));
+vi.mock("@/lib/blog-views", () => ({ getBlogViewCounts: async () => ({}) }));
 vi.mock("@/lib/blog", () => ({ getPublishedPosts: load }));
 vi.mock("@/components/Navbar", () => ({ default: () => null }));
 vi.mock("@/components/Footer", () => ({ default: () => null }));
