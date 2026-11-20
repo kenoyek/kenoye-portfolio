@@ -39,6 +39,14 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { format } from "date-fns";
 
+const coverImageExtensions: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+};
+const coverImageSizeLimit = 5 * 1024 * 1024;
+
 const slugify = (text: string) =>
   text
     .toLowerCase()
@@ -55,6 +63,10 @@ const AdminBlogEditor = () => {
   const [slug, setSlug] = useState("");
   const [excerpt, setExcerpt] = useState("");
   const [coverImageUrl, setCoverImageUrl] = useState("");
+  const [coverImageFile, setCoverImageFile] = useState<File | null>(null);
+  const [coverImagePreview, setCoverImagePreview] = useState("");
+  const [loadedPostId, setLoadedPostId] = useState<string>();
+  const loadingPost = isEditing && loadedPostId !== id;
   const [scheduledDate, setScheduledDate] = useState<Date | undefined>();
   const [saving, setSaving] = useState(false);
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
@@ -80,13 +92,15 @@ const AdminBlogEditor = () => {
   });
 
   useEffect(() => {
-    if (isEditing) {
+    if (id && editor) {
+      let cancelled = false;
       supabase
         .from("blog_posts")
         .select("*")
         .eq("id", id)
         .single()
         .then(({ data, error }) => {
+          if (cancelled) return;
           if (error || !data) {
             toast({ title: "Post not found", variant: "destructive" });
             navigate("/admin/blog");
@@ -100,10 +114,24 @@ const AdminBlogEditor = () => {
             setScheduledDate(new Date(data.published_at));
           }
           setSlugManuallyEdited(true);
-          editor?.commands.setContent(data.content || "");
+          editor.commands.setContent(data.content || "");
+          setLoadedPostId(id);
         });
+      return () => {
+        cancelled = true;
+      };
     }
-  }, [id, editor, isEditing, navigate, toast]);
+  }, [id, editor, navigate, toast]);
+
+  useEffect(() => {
+    if (!coverImageFile) {
+      setCoverImagePreview("");
+      return;
+    }
+    const url = URL.createObjectURL(coverImageFile);
+    setCoverImagePreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [coverImageFile]);
 
   useEffect(() => {
     if (!slugManuallyEdited) {
@@ -128,55 +156,89 @@ const AdminBlogEditor = () => {
   );
 
   const savePost = useCallback(
-    async (status: "draft" | "scheduled" | "published") => {
+    async (status: "draft" | "scheduled" | "published", publishDate = scheduledDate) => {
+      if (saving || loadingPost) return;
       if (!title.trim()) {
         toast({ title: "Title is required", variant: "destructive" });
         return;
       }
       setSaving(true);
 
-      const postData = {
-        title: title.trim(),
-        slug: slug.trim() || slugify(title),
-        content: getContent(),
-        excerpt: excerpt.trim() || null,
-        cover_image_url: coverImageUrl.trim() || null,
-        status,
-        published_at:
-          status === "published"
-            ? new Date().toISOString()
-            : status === "scheduled" && scheduledDate
-              ? scheduledDate.toISOString()
-              : null,
-      };
+      try {
+        let savedCoverUrl = coverImageUrl;
+        if (coverImageFile) {
+          const bucket = supabase.storage.from("blog-covers");
+          const extension = coverImageExtensions[coverImageFile.type];
+          const path = `${crypto.randomUUID()}.${extension}`;
+          const { error: uploadError } = await bucket.upload(path, coverImageFile);
+          if (uploadError) {
+            toast({
+              title: "Cover upload failed",
+              description: uploadError.message,
+              variant: "destructive",
+            });
+            return;
+          }
 
-      let error;
-      if (isEditing) {
-        ({ error } = await supabase.from("blog_posts").update(postData).eq("id", id));
-      } else {
-        ({ error } = await supabase.from("blog_posts").insert(postData));
-      }
+          savedCoverUrl = bucket.getPublicUrl(path).data.publicUrl;
+          // Reuse the uploaded image if saving the post fails and is retried.
+          setCoverImageUrl(savedCoverUrl);
+          setCoverImageFile(null);
+        }
 
-      if (error) {
-        toast({ title: "Save failed", description: error.message, variant: "destructive" });
-      } else {
-        toast({
-          title:
+        const postData = {
+          title: title.trim(),
+          slug: slug.trim() || slugify(title),
+          content: getContent(),
+          excerpt: excerpt.trim() || null,
+          cover_image_url: savedCoverUrl.trim() || null,
+          status,
+          published_at:
             status === "published"
-              ? "Published!"
-              : status === "scheduled"
-                ? "Scheduled!"
-                : "Draft saved",
+              ? new Date().toISOString()
+              : status === "scheduled" && publishDate
+                ? publishDate.toISOString()
+                : null,
+        };
+
+        let error;
+        if (isEditing) {
+          ({ error } = await supabase.from("blog_posts").update(postData).eq("id", id));
+        } else {
+          ({ error } = await supabase.from("blog_posts").insert(postData));
+        }
+
+        if (error) {
+          toast({ title: "Save failed", description: error.message, variant: "destructive" });
+        } else {
+          toast({
+            title:
+              status === "published"
+                ? "Published!"
+                : status === "scheduled"
+                  ? "Scheduled!"
+                  : "Draft saved",
+          });
+          navigate("/admin/blog");
+        }
+      } catch (error) {
+        toast({
+          title: "Save failed",
+          description: error instanceof Error ? error.message : "Please try again.",
+          variant: "destructive",
         });
-        navigate("/admin/blog");
+      } finally {
+        setSaving(false);
       }
-      setSaving(false);
     },
     [
       title,
       slug,
       excerpt,
       coverImageUrl,
+      coverImageFile,
+      loadingPost,
+      saving,
       getContent,
       scheduledDate,
       isEditing,
@@ -227,12 +289,17 @@ const AdminBlogEditor = () => {
             <ArrowLeft size={16} /> Back
           </Button>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => savePost("draft")} disabled={saving}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => savePost("draft")}
+              disabled={saving || loadingPost}
+            >
               <Save size={14} /> Draft
             </Button>
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="outline" size="sm" disabled={saving}>
+                <Button variant="outline" size="sm" disabled={saving || loadingPost}>
                   <Clock size={14} /> Schedule
                 </Button>
               </PopoverTrigger>
@@ -242,7 +309,7 @@ const AdminBlogEditor = () => {
                   selected={scheduledDate}
                   onSelect={(date) => {
                     setScheduledDate(date);
-                    if (date) savePost("scheduled");
+                    if (date) savePost("scheduled", date);
                   }}
                   disabled={(date) => date < new Date()}
                 />
@@ -252,7 +319,7 @@ const AdminBlogEditor = () => {
               size="sm"
               className="bg-accent text-accent-foreground hover:bg-accent/90"
               onClick={() => savePost("published")}
-              disabled={saving}
+              disabled={saving || loadingPost}
             >
               <Send size={14} /> Publish
             </Button>
@@ -286,13 +353,57 @@ const AdminBlogEditor = () => {
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="cover">Cover Image URL</Label>
+            <Label htmlFor="cover">Cover image</Label>
             <Input
               id="cover"
-              value={coverImageUrl}
-              onChange={(e) => setCoverImageUrl(e.target.value)}
-              placeholder="https://..."
+              type="file"
+              accept={Object.keys(coverImageExtensions).join(",")}
+              aria-describedby="cover-help"
+              disabled={saving || loadingPost}
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (!file) return;
+
+                if (
+                  !Object.prototype.hasOwnProperty.call(coverImageExtensions, file.type) ||
+                  file.size === 0 ||
+                  file.size > coverImageSizeLimit
+                ) {
+                  toast({
+                    title: "Choose a JPEG, PNG, WebP, or GIF up to 5 MB",
+                    variant: "destructive",
+                  });
+                  return;
+                }
+
+                setCoverImageFile(file);
+              }}
             />
+            <p id="cover-help" className="text-sm text-muted-foreground">
+              JPEG, PNG, WebP, or GIF up to 5 MB. Uploads when you save the post.
+            </p>
+            {(coverImagePreview || coverImageUrl) && (
+              <img
+                src={coverImagePreview || coverImageUrl}
+                alt="Cover preview"
+                className="max-h-48 rounded-md object-contain"
+              />
+            )}
+            {(coverImageFile || coverImageUrl) && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={saving || loadingPost}
+                onClick={() => {
+                  setCoverImageFile(null);
+                  setCoverImageUrl("");
+                }}
+              >
+                Remove cover
+              </Button>
+            )}
           </div>
         </div>
 
