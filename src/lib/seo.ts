@@ -8,6 +8,8 @@ type PageMetadata = {
   canonicalUrl: string;
   imageUrl?: string;
   imageAlt?: string;
+  publishedAt?: string;
+  updatedAt?: string;
   type?: "website" | "article";
   ogTitle?: string;
   ogDescription?: string;
@@ -69,6 +71,8 @@ export const setPageMetadata = ({
   canonicalUrl,
   imageUrl = "/og-home.svg",
   imageAlt,
+  publishedAt,
+  updatedAt,
   type = "website",
   ogTitle = title,
   ogDescription = description,
@@ -91,8 +95,15 @@ export const setPageMetadata = ({
   upsertMeta("property", "og:title", ogTitle);
   upsertMeta("property", "og:description", ogDescription);
   upsertMeta("property", "og:image", image);
-  upsertMeta("property", "og:image:width", "1200");
-  upsertMeta("property", "og:image:height", "630");
+  for (const [key, value] of Object.entries({
+    "og:image:width": /^\/og-.*\.svg$/.test(imageUrl) ? "1200" : undefined,
+    "og:image:height": /^\/og-.*\.svg$/.test(imageUrl) ? "630" : undefined,
+    "article:published_time": publishedAt,
+    "article:modified_time": updatedAt,
+  })) {
+    if (value) upsertMeta("property", key, value);
+    else document.head.querySelector(`meta[property="${key}"]`)?.remove();
+  }
   upsertMeta("property", "og:image:alt", socialImageAlt);
 
   upsertMeta("name", "twitter:card", "summary_large_image");
@@ -149,7 +160,8 @@ export const buildBlogPostJsonLd = (post: {
   headline: post.title,
   description: post.description,
   url: post.url,
-  image: post.image ? absoluteSeoUrl(post.image) : undefined,
+  mainEntityOfPage: post.url,
+  image: absoluteSeoUrl(post.image || "/og-blog.svg"),
   datePublished: post.publishedAt,
   dateModified: post.updatedAt,
   author: { "@type": "Person", name: post.authorName },

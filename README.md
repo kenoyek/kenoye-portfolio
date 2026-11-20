@@ -97,6 +97,8 @@ Build the app before deploying:
 npm run build
 ```
 
+Production builds use Node.js 24 and fetch published articles with the public Supabase configuration to generate crawlable HTML and the sitemap. Redeploy after publishing, editing, unpublishing, or deleting an article to refresh the static HTML and sitemap.
+
 Deploy the generated `dist/` directory to a static hosting provider such as Vercel, Netlify, Cloudflare Pages, or any host that supports Vite single-page applications. Configure the same environment variables in the hosting dashboard.
 
 ## License
