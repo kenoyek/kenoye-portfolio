@@ -10,6 +10,14 @@ export type ExperienceEntry = {
 
 export const experience = [
   {
+    title: "Founder and Lead Coding Tutor",
+    organization: "EduNexa",
+    period: "Nov 2026 to Present",
+    type: "Instruction",
+    summary: "Founded EduNexa and lead its coding lessons, guiding students as they learn to write and debug code.",
+    evidence: ["Coding instruction", "Student mentoring"],
+  },
+  {
     title: "Founder and Lead Engineer",
     organization: "Kasel Digital Solutions Limited",
     period: "2022 to Present",
