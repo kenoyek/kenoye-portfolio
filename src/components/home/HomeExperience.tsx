@@ -21,12 +21,11 @@ export const HomeExperience = () => (
         >
           <p className="text-metadata uppercase text-accent">Experience</p>
           <h2 className="mt-3 text-section-title font-semibold text-foreground">
-            Ownership demonstrated through delivery.
+            Building products and teaching coding.
           </h2>
           <div className="mt-4 h-px w-12 bg-accent" aria-hidden="true" />
           <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-            Engineering and product leadership roles where I was responsible for architecture,
-            implementation, and production outcomes.
+            I lead software projects from design to launch and teach students how to build and debug their own programs.
           </p>
         </motion.div>
 
@@ -83,6 +82,16 @@ export const HomeExperience = () => (
                   </li>
                 ))}
               </ul>
+              {entry.productUrl && (
+                <a
+                  href={entry.productUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-5 inline-flex items-center gap-1 text-sm font-medium text-accent underline underline-offset-4 hover:text-foreground"
+                >
+                  Explore {entry.organization} <span aria-hidden="true">↗</span>
+                </a>
+              )}
             </motion.article>
           ))}
         </motion.div>
